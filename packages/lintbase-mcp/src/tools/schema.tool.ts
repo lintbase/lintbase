@@ -19,6 +19,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import type { LintBaseDocument } from '../types.js';
+import { loadServiceAccount, resolveOutPath } from '../core/safe-paths.js';
 
 // ── Inline Markdown renderer (self-contained, no dep on lintbase CLI) ────────
 
@@ -100,7 +101,7 @@ function writeSchemaMarkdown(
     outPath: string,
     singleCollection: boolean,
 ): string[] {
-    const absPath = path.resolve(outPath);
+    const absPath = resolveOutPath(outPath);
     const written: string[] = [];
 
     if (singleCollection) {
@@ -288,15 +289,7 @@ async function getSchema(
     sampleSize: number,
     collection?: string
 ): Promise<SchemaReport> {
-    const resolvedKey = path.resolve(keyPath);
-
-    if (!fs.existsSync(resolvedKey)) {
-        throw new Error(`Service account file not found: ${resolvedKey}`);
-    }
-
-    const serviceAccount = JSON.parse(
-        fs.readFileSync(resolvedKey, 'utf-8')
-    ) as admin.ServiceAccount;
+    const { serviceAccount, resolvedKey } = loadServiceAccount(keyPath);
 
     const appName = `lintbase-${Buffer.from(resolvedKey).toString('base64').slice(0, 12)}`;
     const app = admin.apps.find(a => a?.name === appName)
@@ -330,7 +323,7 @@ async function getSchema(
 
 // ── Input schema ──────────────────────────────────────────────────────────────
 const schemaInputShape: Record<string, z.ZodTypeAny> = {
-    keyPath: z.string().describe('Absolute or relative path to the Firebase service account JSON file.'),
+    keyPath: z.string().describe('Path to the Firebase service account JSON file, inside the server working directory (or LINTBASE_KEY_DIR if set).'),
     collection: z.string().optional().describe('Name of a single collection to inspect. Omit to get the schema of ALL collections.'),
     sampleSize: z.number().int().min(1).max(500).optional().describe('Max documents to sample per collection (default: 50).'),
     format: z.enum(['md']).optional().describe('Output format. Use "md" to write Obsidian-compatible Markdown files to disk.'),

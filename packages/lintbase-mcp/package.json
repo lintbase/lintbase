@@ -1,6 +1,6 @@
 {
   "name": "lintbase-mcp",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "mcpName": "io.github.Madia333/lintbase-mcp",
   "description": "MCP server for LintBase \u2014 give AI coding agents real-time database schema context.",
   "main": "dist/server.js",

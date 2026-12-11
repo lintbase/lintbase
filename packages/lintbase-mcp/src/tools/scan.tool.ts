@@ -7,10 +7,9 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import * as admin from 'firebase-admin';
-import * as fs from 'fs';
-import * as path from 'path';
 
 import type { LintBaseDocument, LintBaseIssue, LintBaseReport, LintBaseScanResult } from '../types.js';
+import { loadServiceAccount } from '../core/safe-paths.js';
 import * as SchemaDrift from '../core/schema-drift.analyzer.js';
 import * as Performance from '../core/performance.analyzer.js';
 import * as Security from '../core/security.analyzer.js';
@@ -67,15 +66,7 @@ async function runScan(
     sampleSize: number,
     collections?: string[]
 ): Promise<LintBaseReport> {
-    const resolvedKey = path.resolve(keyPath);
-
-    if (!fs.existsSync(resolvedKey)) {
-        throw new Error(`Service account file not found: ${resolvedKey}`);
-    }
-
-    const serviceAccount = JSON.parse(
-        fs.readFileSync(resolvedKey, 'utf-8')
-    ) as admin.ServiceAccount;
+    const { serviceAccount, resolvedKey } = loadServiceAccount(keyPath);
 
     // Use a named app keyed by key path so each project gets its own instance
     const appName = `lintbase-${Buffer.from(resolvedKey).toString('base64').slice(0, 12)}`;
@@ -154,7 +145,7 @@ async function runScan(
 // generic inference. The fix: annotate the shape as Record<string, z.ZodTypeAny>
 // to clamp TypeScript's inference depth, then validate inputs manually.
 const scanInputShape: Record<string, z.ZodTypeAny> = {
-    keyPath: z.string().describe('Absolute or relative path to the Firebase service account JSON file.'),
+    keyPath: z.string().describe('Path to the Firebase service account JSON file, inside the server working directory (or LINTBASE_KEY_DIR if set).'),
     sampleSize: z.number().int().min(1).max(500).optional().describe('Max documents to sample per collection (default: 50, max: 500).'),
     collections: z.array(z.string()).optional().describe('Optional list of collection names to scan. Omit to scan all collections.'),
 };

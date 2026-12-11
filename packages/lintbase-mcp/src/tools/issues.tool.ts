@@ -18,10 +18,9 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import * as admin from 'firebase-admin';
-import * as fs from 'fs';
-import * as path from 'path';
 
 import type { LintBaseDocument, LintBaseIssue, LintBaseScanResult } from '../types.js';
+import { loadServiceAccount } from '../core/safe-paths.js';
 import * as SchemaDrift from '../core/schema-drift.analyzer.js';
 import * as Performance from '../core/performance.analyzer.js';
 import * as Security from '../core/security.analyzer.js';
@@ -78,14 +77,7 @@ async function getIssues(
         collections?: string[];
     }
 ): Promise<{ issues: LintBaseIssue[]; totalScanned: number; collectionsScanned: string[] }> {
-    const resolvedKey = path.resolve(keyPath);
-    if (!fs.existsSync(resolvedKey)) {
-        throw new Error(`Service account file not found: ${resolvedKey}`);
-    }
-
-    const serviceAccount = JSON.parse(
-        fs.readFileSync(resolvedKey, 'utf-8')
-    ) as admin.ServiceAccount;
+    const { serviceAccount, resolvedKey } = loadServiceAccount(keyPath);
 
     const appName = `lintbase-${Buffer.from(resolvedKey).toString('base64').slice(0, 12)}`;
     const app = admin.apps.find(a => a?.name === appName)
@@ -163,7 +155,7 @@ async function getIssues(
 
 // ── Input schema ──────────────────────────────────────────────────────────────
 const issuesInputShape: Record<string, z.ZodTypeAny> = {
-    keyPath: z.string().describe('Absolute or relative path to the Firebase service account JSON file.'),
+    keyPath: z.string().describe('Path to the Firebase service account JSON file, inside the server working directory (or LINTBASE_KEY_DIR if set).'),
     severity: z.enum(['error', 'warning', 'info']).optional().describe('Filter by severity. Omit to return all severities.'),
     collection: z.string().optional().describe('Filter to a single collection name. Omit to scan all collections.'),
     rule: z.string().optional().describe('Filter by rule prefix, e.g. "schema/" returns only schema drift issues, "security/" only security issues.'),
